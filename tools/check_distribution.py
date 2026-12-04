@@ -21,6 +21,7 @@ SOURCE_FILES = {
     "LICENSE",
     "README.md",
     "README.ru.md",
+    "docs/reference.md",
     "CHANGELOG.md",
     "CONTRIBUTING.md",
     "CODE_OF_CONDUCT.md",
@@ -252,6 +253,7 @@ def check_installs(artifacts, version):
             run(cli, "--version")
             run(python, "-m", "envlatch", "--help")
             run(cli, "--config", ROOT / "examples/types/envlatch.json", "--format", "json")
+            run(cli, "--config", ROOT / "examples/constraints/envlatch.json", "--format", "json")
             run(
                 cli,
                 "compare",

@@ -5,9 +5,7 @@
 **Находите пропущенные переменные окружения до запуска приложения.**
 
 [![Tests](https://github.com/sinzbtw/envlatch/actions/workflows/ci.yml/badge.svg)](https://github.com/sinzbtw/envlatch/actions/workflows/ci.yml)
-[![Quality](https://github.com/sinzbtw/envlatch/actions/workflows/quality.yml/badge.svg?branch=main)](https://github.com/sinzbtw/envlatch/actions/workflows/quality.yml)
 [![PyPI](https://img.shields.io/pypi/v/envlatch)](https://pypi.org/project/envlatch/)
-[![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue.svg)](https://www.python.org/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
 EnvLatch — небольшой консольный инструмент на Python без внешних зависимостей. Он проверяет один или несколько локальных файлов `.env` по списку ключей из хранящегося в репозитории `.env.example`. Используйте его при настройке рабочего окружения, перед запуском сервиса или при проверке конфигурации перед развёртыванием.
@@ -34,16 +32,44 @@ EnvLatch только читает файлы. Он не загружает пе
 
 Внешние зависимости для работы не нужны. При установке pip и setuptools используются как инструменты сборки.
 
-## Установка из PyPI
+## Быстрый старт
 
-Установите EnvLatch в виртуальном окружении:
+Установите EnvLatch из PyPI в виртуальном окружении Python:
 
 ~~~sh
 python -m pip install envlatch
-envlatch --version
 ~~~
 
-Для обновления используйте `python -m pip install --upgrade envlatch`. Пакет устанавливает команду `envlatch` и запуск `python -m envlatch`, но не создаёт файлы конфигурации. В своём приложении создайте `.env.example` с ожидаемыми ключами и локальный `.env`, затем выполните `envlatch --template .env.example --env .env`. Чтобы использовать готовые примеры ниже, клонируйте репозиторий или скачайте архив исходников.
+В пустом каталоге создайте `.env.example` с ключами приложения:
+
+~~~dotenv
+APP_ENV=
+PORT=
+~~~
+
+Создайте `.env` с одним из двух ключей:
+
+~~~dotenv
+APP_ENV=development
+~~~
+
+~~~sh
+envlatch --template .env.example --env .env
+~~~
+
+Команда укажет на отсутствующий `PORT` и завершится с кодом `1`. Добавьте `PORT=8000` в `.env` и повторите команду. Проверка пройдёт с кодом `0`. Если команда `envlatch` недоступна, используйте `python -m envlatch`.
+
+Добавьте `.env.example` в Git, а рабочие `.env` храните локально. Значения из шаблона не используются как значения по умолчанию.
+
+## Сравнение на готовых примерах
+
+С уже установленным EnvLatch выполните из корня клонированного репозитория:
+
+~~~sh
+envlatch compare --config examples/compare/envlatch.json
+~~~
+
+Команда сравнит dev, staging и production по общему контракту. Ниже в разделе [сравнения окружений](#сравнение-dev-staging-и-production) есть вариант с расхождениями. Проверка равенства значений включается только для явно выбранных ключей.
 
 ## Установка из исходного кода
 
@@ -53,72 +79,16 @@ cd envlatch
 python -m venv .venv
 ~~~
 
-Активируйте виртуальное окружение:
-
-~~~powershell
-# Windows PowerShell
-.\.venv\Scripts\Activate.ps1
-~~~
-
-~~~sh
-# Linux / macOS
-source .venv/bin/activate
-~~~
-
-Затем установите проект из локальной копии репозитория:
+Активируйте окружение командой `.\.venv\Scripts\Activate.ps1` в PowerShell или `source .venv/bin/activate` в Linux и macOS. Затем выполните:
 
 ~~~sh
 python -m pip install .
 envlatch --version
 ~~~
 
-Если в вашей системе команда Python называется `python3`, используйте её при создании виртуального окружения. EnvLatch устанавливается из этого репозитория; публикация пакета в PyPI для этих инструкций не требуется.
-
-## Быстрый старт
-
-В репозитории есть файл `.env.example`:
-
-~~~dotenv
-DATABASE_URL=postgresql://localhost/app
-API_TOKEN=replace-me
-PORT=8000
-~~~
-
-Создайте локальную конфигурацию и при необходимости замените значения из примера:
-
-~~~powershell
-# Windows PowerShell
-Copy-Item .env.example .env
-~~~
-
-~~~sh
-# Linux / macOS
-cp .env.example .env
-~~~
-
-Выполните проверку:
-
-~~~sh
-envlatch --template .env.example --env .env
-~~~
-
-Для значений из примера результат будет таким:
-
-~~~text
-PASS: 3 required key(s), 0 error(s), 0 warning(s). Values are never displayed.
-~~~
-
-Также можно запустить инструмент как модуль:
-
-~~~sh
-python -m envlatch --template .env.example --env .env
-~~~
-
-Путь к шаблону и хотя бы один путь к файлу окружения обязательны; их можно передать напрямую или через `--config`. Значения в шаблоне приведены для примера и **не** используются как значения по умолчанию: даже ключ с пустым значением в шаблоне требует непустого значения в `.env`, если он явно не отмечен как необязательный. Значение `replace-me` проходит проверку наличия; заменить заглушки на рабочую конфигурацию нужно самостоятельно.
-
-Добавляйте в репозиторий `.env.example`, а реальные файлы окружения храните локально. Включённый `.gitignore` исключает `.env` и локальные варианты файлов окружения.
-
 ## Примеры
+
+Следующие примеры выполняются из корня checkout. Для команд, которым нужен `.env`, скопируйте `.env.example` из checkout командой `cp .env.example .env` или `Copy-Item .env.example .env` в PowerShell.
 
 Потребовать точного совпадения набора ключей — удобно для автоматических проверок:
 
@@ -154,7 +124,7 @@ envlatch --help
 envlatch --config envlatch.json
 ~~~
 
-Файл [envlatch.json](envlatch.json) из репозитория проверяет локальный `.env` по `.env.example` в строгом режиме. Создайте локальный `.env` по инструкции быстрого старта. В конфигурации доступны такие поля:
+Файл [envlatch.json](envlatch.json) из репозитория проверяет локальный `.env` по `.env.example` в строгом режиме. Для этого примера скопируйте `.env.example` из checkout в `.env`. В конфигурации доступны такие поля:
 
 ~~~json
 {
@@ -427,25 +397,9 @@ JSON формируется воспроизводимо и записывает
 
 ## Аннотации GitHub Actions
 
-Используйте `--format github`, чтобы ошибки и предупреждения превращались во встроенные [аннотации GitHub Actions](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-commands#setting-an-error-message). После установки EnvLatch и подготовки файла окружения добавьте шаг в workflow:
+[Пример workflow в английском README](https://github.com/sinzbtw/envlatch#github-actions) устанавливает EnvLatch, записывает синтетический `.env` и проверяет его с `--strict --format github`. Если убрать `PORT`, шаг завершится с кодом `1` и аннотацией `missing_key`. Для своего приложения передайте путь к локальному или сгенерированному dotenv-файлу.
 
-~~~yaml
-- name: Validate environment configuration
-  run: envlatch --template .env.example --env .env --strict --format github
-~~~
-
-Пустое значение обязательного ключа формирует такую команду workflow:
-
-~~~text
-::error title=EnvLatch%3A empty_value,file=.env,line=2::Required key 'TOKEN' is blank.
-~~~
-
-- Каждая проблема становится аннотацией `error` или `warning`: код указан в заголовке, файл и строка — если они известны. Для отсутствующего ключа номер строки неизвестен; ошибки входных данных становятся общими аннотациями ошибок.
-- После аннотаций выводится обычная сводка PASS/FAIL. При успешной проверке без замечаний выводится только сводка.
-- Коды завершения сохраняются: `0` при успехе или предупреждениях, `1` при ошибках проверки, `2` при ошибках входных данных или конфигурации. Неверные аргументы командной строки по-прежнему вызывают обычное текстовое сообщение в стандартном потоке ошибок.
-- Значения переменных и исходные строки dotenv не выводятся. Разделители команд и переводы строк в путях и сообщениях экранируются, чтобы диагностика не могла добавить другую команду workflow.
-- Для перехода к исходникам используйте пути относительно репозитория. GitHub может открыть файл, который есть в репозитории; локальные или сгенерированные `.env` тоже получают аннотации, но ссылка на исходник может отсутствовать. Не добавляйте реальные секреты в Git.
-- Формат совместим с `--optional`, `--allow-extra`, повторяющимся `--env` и `--strict`. Вне Actions команды workflow отображаются как обычный текст. Прежние текстовый и JSON-форматы не изменились.
+[Справочник по аннотациям](https://github.com/sinzbtw/envlatch/blob/main/docs/reference.md#github-actions-annotations) описывает форматы вывода, экранирование и расположение диагностик.
 
 ## Поддерживаемый синтаксис dotenv
 

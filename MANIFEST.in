@@ -1,4 +1,5 @@
 include LICENSE README.md README.ru.md CHANGELOG.md
+include docs/reference.md
 include CONTRIBUTING.md CODE_OF_CONDUCT.md SECURITY.md PUBLISHING.md
 include pyproject.toml MANIFEST.in .env.example envlatch.json
 include examples/allow-extra/development.env
