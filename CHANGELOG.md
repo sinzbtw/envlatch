@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.9.0 — 2026-12-04
+
+Check the length of dotenv values without revealing them.
+
+- Add inclusive `min_length` and `max_length` constraints to JSON configuration and the Python APIs.
+- Count Unicode code points in effective nonblank values after overlays, separately for each environment in `compare`.
+- Report length violations with the existing `invalid_constraint` diagnostic and the winning file and line. Values, their lengths and configured bounds stay private.
+
 ## 0.8.0 — 2026-11-19
 
 Catch invalid settings that still have the right type.

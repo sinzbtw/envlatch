@@ -20,7 +20,7 @@ EnvLatch is a small, dependency-free Python command-line tool that checks one or
 - Reports include variable names and locations, never their values or source lines.
 - Save paths and validation policy in an explicit JSON project config, with CLI overrides.
 - Optionally check selected values as string, integer, boolean, URL or port using JSON `types` rules.
-- Restrict selected settings to exact choices or inclusive integer bounds using JSON `constraints` rules.
+- Restrict selected settings by allowed values, integer ranges or string lengths using JSON `constraints` rules.
 - Compare independent named environments for missing/blank keys, type drift and explicitly selected setting differences.
 - Deterministic text, JSON, and GitHub Actions reports use exit codes suitable for scripts and CI.
 
@@ -251,7 +251,7 @@ Python callers can use `check(template, environment, types={"PORT": "port", "DEB
 
 ## Value constraints
 
-Use `constraints` in the JSON config to catch a misspelled log level or a port below your application's minimum. The following settings go alongside `template` and `env`.
+Use `constraints` in the JSON config to catch a misspelled log level, a port below your application's minimum or a deployment label that is too long. The following settings go alongside `template` and `env`.
 
 ```json
 {
@@ -259,15 +259,17 @@ Use `constraints` in the JSON config to catch a misspelled log level or a port b
   "constraints": {
     "LOG_LEVEL": {"one_of": ["debug", "info", "warning", "error"]},
     "PORT": {"min": 1024},
-    "WORKERS": {"min": 1, "max": 16}
+    "WORKERS": {"min": 1, "max": 16},
+    "DEPLOYMENT_LABEL": {"min_length": 3, "max_length": 24}
   }
 }
 ```
 
 - `one_of` accepts a nonempty array of nonblank, single-line strings. Matching is exact and case-sensitive, using the parsed dotenv literal. For example, `'info'` matches `"info"` in the array, while `INFO` does not.
 - `min` and `max` are inclusive integer bounds. You can set either or both. Values accept signed ASCII decimal notation, including leading zeroes. With `types.PORT` set to `port`, the port also has to satisfy that type's syntax and range.
+- `min_length` and `max_length` are inclusive, nonnegative integer bounds. You can set either or both. EnvLatch counts Unicode code points in the parsed dotenv literal. Spaces inside quotes count toward the length, and the enclosing quotes and any trailing comment are removed before the count.
 - Set one or more rules per key. They all apply to the effective nonblank value after overlays. Missing or blank optional keys are allowed, and template values are ignored. In `compare`, the same rules apply separately to every environment.
-- A failed rule produces `invalid_constraint` at the effective file and line and exits with code `1`. If an explicit type check fails for the same value, EnvLatch reports `invalid_type`. A rule for a key absent from the template produces `unknown_constraint_key`. Malformed rules are input errors and exit with code `2`. Reports omit actual values, allowed choices and bounds.
+- A failed rule produces `invalid_constraint` at the effective file and line and exits with code `1`. If an explicit type check fails for the same value, EnvLatch reports `invalid_type`. A rule for a key absent from the template produces `unknown_constraint_key`. Malformed rules are input errors and exit with code `2`. Reports omit actual values, their lengths, allowed choices and bounds.
 
 Try these rules with the [complete example](https://github.com/sinzbtw/envlatch/blob/main/examples/constraints/envlatch.json).
 

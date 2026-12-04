@@ -13,6 +13,7 @@ from ._types import TYPE_NAMES, matches_type
 
 _EXPORT = re.compile(r"export[ \t]+")
 _EXTRA_CHARACTERS = frozenset("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_*?")
+_CONSTRAINT_NAMES = frozenset({"one_of", "min", "max", "min_length", "max_length"})
 _ConstraintSettings = Mapping[str, Mapping[str, int | Sequence[str]]]
 
 
@@ -79,9 +80,16 @@ class _ValueConstraint:
     one_of: frozenset[str] | None = field(repr=False)
     minimum: int | None = field(repr=False)
     maximum: int | None = field(repr=False)
+    min_length: int | None = field(repr=False)
+    max_length: int | None = field(repr=False)
 
     def matches(self, value: str) -> bool:
         if self.one_of is not None and value not in self.one_of:
+            return False
+        length = len(value)
+        if (self.min_length is not None and length < self.min_length) or (
+            self.max_length is not None and length > self.max_length
+        ):
             return False
         if self.minimum is None and self.maximum is None:
             return True
@@ -104,8 +112,11 @@ def validate_constraints(constraints: _ConstraintSettings | None) -> dict[str, _
     for key, rule in constraints.items():
         if not _valid_key(key):
             raise InputError("Constraints must use ASCII environment variable names.")
-        if not isinstance(rule, Mapping) or not rule or rule.keys() - {"one_of", "min", "max"}:
-            raise InputError("Each constraint must contain one or more of one_of, min and max.")
+        if not isinstance(rule, Mapping) or not rule or rule.keys() - _CONSTRAINT_NAMES:
+            raise InputError(
+                "Each constraint must contain one or more of one_of, min, max, "
+                "min_length and max_length."
+            )
         choices = None
         if "one_of" in rule:
             choices = rule["one_of"]
@@ -135,7 +146,13 @@ def validate_constraints(constraints: _ConstraintSettings | None) -> dict[str, _
         minimum, maximum = rule.get("min"), rule.get("max")
         if minimum is not None and maximum is not None and minimum > maximum:
             raise InputError("Constraint 'min' must be less than or equal to 'max'.")
-        rules[key] = _ValueConstraint(choices, minimum, maximum)
+        for bound in ("min_length", "max_length"):
+            if bound in rule and (type(rule[bound]) is not int or rule[bound] < 0):
+                raise InputError("Constraint length bounds must be nonnegative integers.")
+        min_length, max_length = rule.get("min_length"), rule.get("max_length")
+        if min_length is not None and max_length is not None and min_length > max_length:
+            raise InputError("Constraint 'min_length' must be less than or equal to 'max_length'.")
+        rules[key] = _ValueConstraint(choices, minimum, maximum, min_length, max_length)
     return rules
 
 

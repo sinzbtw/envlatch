@@ -64,17 +64,42 @@ class ConstraintTests(unittest.TestCase):
                 self.assertEqual(report.valid, valid)
 
     def test_combined_rules_and_existing_type_diagnostic(self):
-        rule = {"one_of": ["80", "8080"], "min": 1024}
+        rule = {"one_of": ["80", "8080", "65535"], "min": 1024, "max_length": 4}
         types = {"SETTING": "port"}
         self.assertTrue(self.validate("8080", rule, types=types).valid)
         for literal, code in (
             ("80", "invalid_constraint"),
             ("9090", "invalid_constraint"),
+            ("65535", "invalid_constraint"),
             ("not-a-port", "invalid_type"),
         ):
             with self.subTest(literal=literal):
                 report = self.validate(literal, rule, types=types)
                 self.assertEqual([issue.code for issue in report.issues], [code])
+
+    def test_length_bounds_are_inclusive_and_count_literal_unicode_code_points(self):
+        cases = (
+            ("x", {"min_length": 2}, False),
+            ("xx", {"min_length": 2}, True),
+            ("😊", {"max_length": 1}, True),
+            ("e\u0301", {"max_length": 1}, False),
+            ('" é " # comment', {"min_length": 3, "max_length": 3}, True),
+            ("é # comment", {"max_length": 1}, True),
+            (r'"\n"', {"min_length": 2, "max_length": 2}, True),
+            ("x", {"min_length": 0, "max_length": 0}, False),
+        )
+        for literal, rule, valid in cases:
+            with self.subTest(literal=literal, rule=rule):
+                report = self.validate(literal, rule)
+                self.assertEqual(
+                    [issue.code for issue in report.issues], [] if valid else ["invalid_constraint"]
+                )
+
+    def test_length_diagnostics_keep_values_and_bounds_private(self):
+        report = self.validate("private-input", {"min_length": 739105})
+        self.assertEqual([issue.code for issue in report.issues], ["invalid_constraint"])
+        self.assertNotIn("private-input", repr(report))
+        self.assertNotIn("739105", repr(report))
 
     def test_overlay_replaces_failures_and_reports_the_winning_file(self):
         invalid = self.write("invalid.env", "# comment\nSETTING=private-input\n")
@@ -97,7 +122,7 @@ class ConstraintTests(unittest.TestCase):
         invalid = self.write("invalid.env", "SETTING=no\n")
         blank = self.write("blank.env", "SETTING=' '\n")
         missing = self.write("missing.env", "# No setting.\n")
-        rules = {"SETTING": {"one_of": ["yes"]}}
+        rules = {"SETTING": {"one_of": ["yes"], "min_length": 3}}
         for files, code in (([invalid, blank], "empty_value"), ([missing], "missing_key")):
             with self.subTest(code=code):
                 report = check(self.template, files, constraints=rules)
@@ -135,6 +160,11 @@ class ConstraintTests(unittest.TestCase):
             {"SETTING": {"max": 1.5}},
             {"SETTING": {"min": None}},
             {"SETTING": {"min": 2, "max": 1}},
+            {"SETTING": {"min_length": True}},
+            {"SETTING": {"max_length": "private-choice"}},
+            {"SETTING": {"min_length": -1}},
+            {"SETTING": {"max_length": 1.5}},
+            {"SETTING": {"min_length": 2, "max_length": 1}},
         ):
             with self.subTest(constraints=constraints):
                 with self.assertRaises(InputError) as caught:
@@ -148,7 +178,7 @@ class ConstraintTests(unittest.TestCase):
         report = compare(
             self.template,
             {"dev": [base, local], "production": base},
-            constraints={"SETTING": {"one_of": ("info", "private-config-choice")}},
+            constraints={"SETTING": {"max_length": 4}},
         )
         self.assertEqual(
             [(issue.environment, issue.code, issue.path, issue.line) for issue in report.issues],
@@ -161,7 +191,13 @@ class ConstraintTests(unittest.TestCase):
         self.write("dev.env", "SETTING=5\n")
         settings = {
             "template": self.template.name,
-            "constraints": {"SETTING": {"one_of": ["5", "private-config-choice"], "max": 739105}},
+            "constraints": {
+                "SETTING": {
+                    "one_of": ["5", "62091735", "private-config-choice"],
+                    "max": 73910500,
+                    "max_length": 1,
+                }
+            },
         }
         for compare_mode, files in (
             (False, {"env": ["production.env"]}),
@@ -175,7 +211,7 @@ class ConstraintTests(unittest.TestCase):
                     self.assertEqual(result.returncode, 1, result.stderr)
                     self.assertIn("invalid_constraint", result.stdout)
                     self.assertIn("production.env", result.stdout)
-                    for private in ("62091735", "private-config-choice", "739105"):
+                    for private in ("62091735", "private-config-choice", "73910500"):
                         self.assertNotIn(private, result.stdout + result.stderr)
                     if output_format == "json":
                         data = json.loads(result.stdout)
