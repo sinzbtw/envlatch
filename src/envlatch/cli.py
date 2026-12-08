@@ -146,6 +146,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             allow_extra=allowed,
             types=settings.types,
             constraints=settings.constraints,
+            requires=settings.requires,
         )
     except InputError as error:
         if output_format in ("json", "github"):

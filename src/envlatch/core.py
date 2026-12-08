@@ -15,6 +15,7 @@ _EXPORT = re.compile(r"export[ \t]+")
 _EXTRA_CHARACTERS = frozenset("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_*?")
 _CONSTRAINT_NAMES = frozenset({"one_of", "min", "max", "min_length", "max_length"})
 _ConstraintSettings = Mapping[str, Mapping[str, int | Sequence[str]]]
+_RequiresSettings = Mapping[str, Sequence[str]]
 
 
 def _valid_key(value) -> bool:
@@ -153,6 +154,27 @@ def validate_constraints(constraints: _ConstraintSettings | None) -> dict[str, _
         if min_length is not None and max_length is not None and min_length > max_length:
             raise InputError("Constraint 'min_length' must be less than or equal to 'max_length'.")
         rules[key] = _ValueConstraint(choices, minimum, maximum, min_length, max_length)
+    return rules
+
+
+def validate_requires(requires: _RequiresSettings | None) -> dict[str, tuple[str, ...]]:
+    """Validate key dependencies and snapshot their sequences."""
+    if requires is None:
+        return {}
+    if not isinstance(requires, Mapping):
+        raise InputError("'requires' must be an object mapping variable names to lists of names.")
+    rules = {}
+    for trigger, dependencies in requires.items():
+        if not _valid_key(trigger):
+            raise InputError("'requires' must use ASCII environment variable names.")
+        if (
+            not isinstance(dependencies, Sequence)
+            or isinstance(dependencies, (str, bytes))
+            or not dependencies
+            or any(not _valid_key(key) for key in dependencies)
+        ):
+            raise InputError("'requires' entries need a nonempty list of ASCII variable names.")
+        rules[trigger] = tuple(dependencies)
     return rules
 
 
@@ -328,6 +350,7 @@ def check(
     allow_extra: Iterable[str] = (),
     types: Mapping[str, str] | None = None,
     constraints: _ConstraintSettings | None = None,
+    requires: _RequiresSettings | None = None,
 ) -> Report:
     """Validate a contract against files merged in order, with later keys winning."""
     return _check(
@@ -338,6 +361,7 @@ def check(
         allow_extra=allow_extra,
         types=types,
         constraints=validate_constraints(constraints),
+        requires=validate_requires(requires),
     ).report
 
 
@@ -350,6 +374,7 @@ def _check(
     allow_extra: Iterable[str] = (),
     types: Mapping[str, str] | None = None,
     constraints: Mapping[str, _ValueConstraint],
+    requires: Mapping[str, tuple[str, ...]],
     observe: Callable[[str, str], None] | None = None,
 ) -> _CheckResult:
     """Validate a contract against files merged in order, with later keys winning."""
@@ -403,6 +428,7 @@ def _check(
             del invalid_values[key]
         invalid_values.update(file_invalid_values)
 
+    required: dict[str, str | None] = dict.fromkeys(expected.keys() - optional)
     # A broken contract cannot reliably define required keys.
     if not template_issues:
         for key in sorted(type_rules.keys() - expected.keys()):
@@ -435,14 +461,35 @@ def _check(
                     key=key,
                 )
             )
-        for key in sorted(expected.keys() - optional):
+        unknown = set()
+        for trigger, dependencies in sorted(requires.items()):
+            if trigger not in expected:
+                unknown.add(trigger)
+            active = trigger in expected and trigger in actual and not actual[trigger].empty
+            for key in dependencies:
+                if key not in expected:
+                    unknown.add(key)
+                elif active:
+                    required.setdefault(key, trigger)
+        for key in sorted(unknown):
+            issues.append(
+                Issue(
+                    "error",
+                    "unknown_requires_key",
+                    str(template_path),
+                    f"Key '{key}' in 'requires' is absent from the template.",
+                    key=key,
+                )
+            )
+        for key, trigger in sorted(required.items()):
+            reason = f" because '{trigger}' is set" if trigger is not None else ""
             if key not in actual:
                 issues.append(
                     Issue(
                         "error",
                         "missing_key",
                         str(environment_paths[-1]),
-                        f"Required key '{key}' is missing.",
+                        f"Required key '{key}' is missing{reason}.",
                         key=key,
                     )
                 )
@@ -452,7 +499,7 @@ def _check(
                         "error",
                         "empty_value",
                         sources[key],
-                        f"Required key '{key}' is blank.",
+                        f"Required key '{key}' is blank{reason}.",
                         actual[key].line,
                         key,
                     )
@@ -481,7 +528,7 @@ def _check(
     report = Report(
         str(template_path),
         tuple(str(path) for path in environment_paths),
-        len(expected.keys() - optional),
+        len(required),
         tuple(issues),
     )
     return _CheckResult(report, actual, sources, expected, not template_issues)

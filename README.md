@@ -68,6 +68,7 @@ The second command exits `1` and flags a missing `API_TOKEN`, an invalid `PORT`,
 - Require every template key by default. Use `--optional` for settings that may be missing or blank, and `--strict` to reject extra keys. Use `--allow-extra` for named exceptions.
 - Pass multiple `--env` paths to validate a layered environment. Later files override earlier entries. Use `compare` for separate environments.
 - Use an explicit JSON config to store file paths, optional keys, types, and constraints such as allowed values, integer bounds, and string lengths.
+- Use `requires` to make an optional setting mandatory when another variable has a nonblank value. Try it with `envlatch --config examples/requires/envlatch.json`.
 - Choose text, JSON, or GitHub Actions annotations. Exit codes are `0` for no errors, `1` for validation errors, and `2` for input or usage errors.
 
 EnvLatch accepts a [single-line dotenv dialect](https://github.com/sinzbtw/envlatch/blob/main/docs/reference.md#supported-dotenv-syntax). It reads local files without expanding references, executing shell commands, contacting services, or loading settings into the current process. Reports may include names, paths, and line numbers.
@@ -91,7 +92,7 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.13'
-      - run: python -m pip install envlatch==0.9.0
+      - run: python -m pip install envlatch==0.10.0
       - name: Validate a synthetic environment
         run: |
           printf '%s\n' 'APP_ENV=development' 'PORT=8000' > "$RUNNER_TEMP/demo.env"
@@ -103,6 +104,7 @@ The job passes as written. Remove the `PORT` assignment from `printf` to see a `
 ## Reference and development
 
 - [Configuration and overrides](https://github.com/sinzbtw/envlatch/blob/main/docs/reference.md#project-configuration) · [Types](https://github.com/sinzbtw/envlatch/blob/main/docs/reference.md#optional-type-checks) · [Value constraints](https://github.com/sinzbtw/envlatch/blob/main/docs/reference.md#value-constraints)
+- [Conditional requirements](https://github.com/sinzbtw/envlatch/blob/main/docs/reference.md#conditional-requirements)
 - [JSON reports](https://github.com/sinzbtw/envlatch/blob/main/docs/reference.md#json-reports) · [GitHub annotations](https://github.com/sinzbtw/envlatch/blob/main/docs/reference.md#github-actions-annotations) · [Python API](https://github.com/sinzbtw/envlatch/blob/main/docs/reference.md#python-api)
 - For a source install, run `python -m pip install .` from a checkout in your virtual environment. See [contributing](https://github.com/sinzbtw/envlatch/blob/main/CONTRIBUTING.md) for development and tests, and [publishing](https://github.com/sinzbtw/envlatch/blob/main/PUBLISHING.md) for release checks.
 - Use the [issue forms](https://github.com/sinzbtw/envlatch/issues/new/choose) for bugs and feature requests. See the [security policy](https://github.com/sinzbtw/envlatch/blob/main/SECURITY.md) for private reports and the [code of conduct](https://github.com/sinzbtw/envlatch/blob/main/CODE_OF_CONDUCT.md) for participation.

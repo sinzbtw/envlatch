@@ -1,0 +1,7 @@
+{
+  "template": "template.env.example",
+  "env": ["development.env"],
+  "optional": ["SMTP_HOST", "SMTP_PORT", "SMTP_FROM"],
+  "types": {"SMTP_PORT": "port"},
+  "requires": {"SMTP_HOST": ["SMTP_PORT", "SMTP_FROM"]}
+}

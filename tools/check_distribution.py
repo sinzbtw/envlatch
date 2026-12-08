@@ -43,6 +43,10 @@ SOURCE_FILES = {
     "examples/constraints/template.env.example",
     "examples/constraints/development.env",
     "examples/constraints/envlatch.json",
+    "examples/requires/template.env.example",
+    "examples/requires/envlatch.json",
+    "examples/requires/development.env",
+    "examples/requires/incomplete.env",
     "examples/compare/template.env.example",
     "examples/compare/envlatch.json",
     "examples/compare/dev.env",
@@ -254,6 +258,7 @@ def check_installs(artifacts, version):
             run(python, "-m", "envlatch", "--help")
             run(cli, "--config", ROOT / "examples/types/envlatch.json", "--format", "json")
             run(cli, "--config", ROOT / "examples/constraints/envlatch.json", "--format", "json")
+            run(cli, "--config", ROOT / "examples/requires/envlatch.json", "--format", "json")
             run(
                 cli,
                 "compare",

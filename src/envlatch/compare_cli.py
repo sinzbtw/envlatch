@@ -119,6 +119,7 @@ def main(argv=None) -> int:
             allow_extra=args.allow_extra if args.allow_extra is not None else settings.allow_extra,
             types=settings.types,
             constraints=settings.constraints,
+            requires=settings.requires,
             compare_values=args.compare_values
             if args.compare_values is not None
             else loaded.compare_values,

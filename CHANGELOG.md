@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.10.0 — 2026-12-08
+
+Require companion settings only when an integration is configured.
+
+- Add `requires` to JSON configuration and the Python `check()` and `compare()` APIs.
+- Apply the rules to final nonblank settings after overlays, separately in each named environment.
+- Report missing or blank companion keys using the existing diagnostics and include the triggering key name. Values remain private.
+- Keep existing contracts, exit codes and JSON report schemas compatible.
+
 ## 0.9.0 — 2026-12-04
 
 Check the length of dotenv values without revealing them.

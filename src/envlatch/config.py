@@ -7,10 +7,20 @@ import os
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from .core import InputError, validate_constraints, validate_types
+from .core import InputError, validate_constraints, validate_requires, validate_types
 
 _FIELDS = frozenset(
-    ("template", "env", "strict", "optional", "allow_extra", "format", "types", "constraints")
+    (
+        "template",
+        "env",
+        "strict",
+        "optional",
+        "allow_extra",
+        "format",
+        "types",
+        "constraints",
+        "requires",
+    )
 )
 _FORMATS = ("text", "json", "github")
 
@@ -25,6 +35,7 @@ class Config:
     output_format: str = "text"
     types: dict[str, str] = field(default_factory=dict)
     constraints: dict[str, dict] = field(default_factory=dict, repr=False)
+    requires: dict[str, tuple[str, ...]] = field(default_factory=dict)
 
 
 class _InvalidJSON(ValueError):
@@ -93,7 +104,8 @@ def load_config(path: str | Path) -> Config:
 def _settings(data: dict, base: Path) -> Config:
     if data.keys() - _FIELDS:
         raise InputError(
-            "Unknown configuration option. Allowed options: template, env, strict, optional, allow_extra, format, types, constraints."
+            "Unknown configuration option. Allowed options: template, env, strict, optional, "
+            "allow_extra, format, types, constraints, requires."
         )
     if "strict" in data and not isinstance(data["strict"], bool):
         raise InputError("Configuration field 'strict' requires a boolean.")
@@ -116,6 +128,9 @@ def _settings(data: dict, base: Path) -> Config:
     if not isinstance(constraints, dict):
         raise InputError("Configuration field 'constraints' requires an object of value rules.")
     validate_constraints(constraints)
+    requires = data.get("requires", {})
+    if not isinstance(requires, dict):
+        raise InputError("Configuration field 'requires' requires an object of key dependencies.")
     return Config(
         template,
         environments,
@@ -125,4 +140,5 @@ def _settings(data: dict, base: Path) -> Config:
         data.get("format", "text"),
         types,
         constraints,
+        validate_requires(requires),
     )

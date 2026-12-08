@@ -37,6 +37,7 @@ The second environment file in this example must exist; omit it if you do not us
 | `allow_extra` | Array of allowance patterns | `[]` |
 | `types` | Object mapping template key names to type names | `{}` (disabled) |
 | `constraints` | Object mapping template key names to value rules | `{}` (disabled) |
+| `requires` | Object mapping template keys to nonempty arrays of required template keys | `{}` (disabled) |
 | `format` | `text`, `json`, or `github` | `text` |
 
 Settings are loaded only when `--config` is supplied. UTF-8, BOM and CRLF are supported; use standard JSON without comments. Unknown fields, duplicate fields, invalid types, blank entries and invalid Unicode are rejected. Paths and strings are literal: shell commands, home shortcuts and environment references are not expanded or executed.
@@ -153,12 +154,36 @@ envlatch --template examples/optional/.env.example --env .env.example --optional
 
 - Optional names must exist in the template, with matching case. A typo produces `unknown_optional_key` and exit code `1`, even if that key exists in the environment file.
 - Invalid optional names produce exit code `2`; names use the same ASCII grammar as dotenv keys.
-- Optional keys may be absent, blank, or nonblank. Syntax and duplicate-key checks still apply.
+- Optional keys may be absent or blank unless a conditional requirement is active. Syntax and duplicate-key checks still apply.
 - `--strict` rejects keys outside the template unless explicitly permitted by `--allow-extra`. Optional keys remain declared settings and do not automatically allow unrelated extra keys.
 - The policy applies to the final merged configuration, so a blank overlay is allowed for an optional key.
 - `checked_keys` in JSON and the text summary count required keys only. JSON schema version remains `1`.
 
 Without `--optional`, every template key remains required. Python callers can pass `optional_keys=["SENTRY_DSN", "LOG_LEVEL"]` to `check()`.
+
+## Conditional requirements
+
+Use `requires` when filling in one setting makes other settings mandatory. For example, an application can leave mail delivery unconfigured in development and require the port and sender address whenever a mail host is set:
+
+~~~json
+{
+  "optional": ["SMTP_HOST", "SMTP_PORT", "SMTP_FROM"],
+  "requires": {"SMTP_HOST": ["SMTP_PORT", "SMTP_FROM"]}
+}
+~~~
+
+- EnvLatch evaluates the final value of each trigger after file overlays, separately in every named environment in `compare`. Any nonblank value activates the rule, including `false` or `0`. A blank or missing trigger leaves the usual requirements in effect.
+- Both sides of each rule must be declared in the template. An unknown name produces `unknown_requires_key` and exit code `1`. Malformed rules produce exit code `2`.
+- Each required key is counted once in `checked_keys` and receives at most one `missing_key` or `empty_value` diagnostic. For a conditionally required key, the message includes the name of an activating key. Reports keep both values private.
+
+The [complete example](https://github.com/sinzbtw/envlatch/blob/main/examples/requires/envlatch.json) includes working and incomplete settings. The second command exits `1` and names the two missing keys:
+
+~~~sh
+envlatch --config examples/requires/envlatch.json
+envlatch --config examples/requires/envlatch.json --env examples/requires/incomplete.env
+~~~
+
+Both `check()` and `compare()` accept the same mapping via `requires={"SMTP_HOST": ["SMTP_PORT", "SMTP_FROM"]}`, alongside the usual `optional_keys=` setting.
 
 ## Allowed extra keys
 
@@ -221,7 +246,7 @@ Comparison configuration uses `environments` instead of the single-environment `
 }
 ~~~
 
-The [committed comparison example](https://github.com/sinzbtw/envlatch/blob/main/examples/compare/envlatch.json) includes the template and all environment files. In JSON, file lists are nonempty arrays and paths are relative to the config directory. `optional`, `allow_extra`, `strict`, `types` and `constraints` apply separately to every environment. `format` controls the comparison report.
+The [committed comparison example](https://github.com/sinzbtw/envlatch/blob/main/examples/compare/envlatch.json) includes the template and all environment files. In JSON, file lists are nonempty arrays and paths are relative to the config directory. `optional`, `allow_extra`, `strict`, `types`, `constraints` and `requires` apply separately to every environment. `format` controls the comparison report.
 
 - Each environment receives the normal missing, blank, syntax, duplicate and declared-type checks. Required missing/blank keys remain errors. Differences in presence/blankness for optional or extra keys are warnings; strict mode still controls extra keys only.
 - Nonblank values without declared types are compared by compatible syntax: boolean, integer, URL, or otherwise string. `0` and `1` are compatible with both boolean and integer; `port` is checked only when explicitly declared. Incompatible types produce `type_mismatch` and exit `1`. A declared type takes precedence; a failing type rule produces the existing `invalid_type` instead of a duplicate drift error. Declare credentials as `string` when their literal syntax varies.

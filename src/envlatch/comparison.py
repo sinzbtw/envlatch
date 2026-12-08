@@ -16,8 +16,10 @@ from .core import (
     Issue,
     _check,
     _ConstraintSettings,
+    _RequiresSettings,
     _valid_key,
     validate_constraints,
+    validate_requires,
     validate_types,
 )
 
@@ -128,6 +130,7 @@ def compare(
     types: Mapping[str, str] | None = None,
     compare_values: Iterable[str] = (),
     constraints: _ConstraintSettings | None = None,
+    requires: _RequiresSettings | None = None,
 ) -> ComparisonReport:
     """Validate each environment, compare structure/types and explicitly selected settings."""
     if (
@@ -141,6 +144,7 @@ def compare(
         raise InputError("Comparison requires at least two named environments.")
     rules = validate_types(types)
     value_rules = validate_constraints(constraints)
+    dependencies = validate_requires(requires)
     selected = comparison_keys(compare_values)
     optional = _sequence(optional_keys, "Optional keys")
     allowed = _sequence(allow_extra, "Allow-extra patterns")
@@ -169,6 +173,7 @@ def compare(
             allow_extra=allowed,
             types=rules,
             constraints=value_rules,
+            requires=dependencies,
             observe=observe,
         )
         results[name] = result
