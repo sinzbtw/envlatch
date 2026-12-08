@@ -163,7 +163,7 @@ Without `--optional`, every template key remains required. Python callers can pa
 
 ## Conditional requirements
 
-Use `requires` when filling in one setting makes other settings mandatory. For example, an application can leave mail delivery unconfigured in development and require the port and sender address whenever a mail host is set:
+Use `requires` when filling in one setting makes other settings mandatory. With the following rules, an application can leave mail delivery unconfigured in development and require the port and sender address whenever a mail host is set.
 
 ~~~json
 {
@@ -176,7 +176,7 @@ Use `requires` when filling in one setting makes other settings mandatory. For e
 - Both sides of each rule must be declared in the template. An unknown name produces `unknown_requires_key` and exit code `1`. Malformed rules produce exit code `2`.
 - Each required key is counted once in `checked_keys` and receives at most one `missing_key` or `empty_value` diagnostic. For a conditionally required key, the message includes the name of an activating key. Reports keep both values private.
 
-The [complete example](https://github.com/sinzbtw/envlatch/blob/main/examples/requires/envlatch.json) includes working and incomplete settings. The second command exits `1` and names the two missing keys:
+The complete example includes working and incomplete settings. The second command exits `1` and names the two missing keys. [Example configuration](https://github.com/sinzbtw/envlatch/blob/main/examples/requires/envlatch.json)
 
 ~~~sh
 envlatch --config examples/requires/envlatch.json
